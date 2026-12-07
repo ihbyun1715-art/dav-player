@@ -24,6 +24,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import app.davplayer.App
 import app.davplayer.R
+import app.davplayer.media.Buffering
 import app.davplayer.media.MediaTypes
 import app.davplayer.media.Subtitles
 import app.davplayer.util.formatTime
@@ -86,6 +87,7 @@ class VideoPlayerActivity : ComponentActivity() {
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
         return ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            .setLoadControl(Buffering.videoLoadControl())
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
             .setAudioAttributes(
