@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -43,6 +44,10 @@ class MainActivity : ComponentActivity() {
                     player = controller.value,
                     onPlayAudio = ::playAudio,
                     onPlayVideo = ::playVideo,
+                    onPlayFolder = { url ->
+                        if (controller.value == null) toast("플레이어를 준비하는 중이에요. 잠시 후 다시 눌러 주세요.")
+                        else vm.playFolderRecursive(url, ::enqueue)
+                    },
                     onUnsupported = { toast("재생할 수 없는 파일이에요: ${it.name}") },
                 )
             }
@@ -77,6 +82,17 @@ class MainActivity : ComponentActivity() {
         c.repeatMode = if (c.repeatMode == Player.REPEAT_MODE_ONE) Player.REPEAT_MODE_OFF else c.repeatMode
         c.prepare()
         c.play()
+    }
+
+    private fun enqueue(items: List<MediaItem>, append: Boolean) {
+        val c = controller.value ?: return
+        if (append) {
+            c.addMediaItems(items)
+        } else {
+            c.setMediaItems(items, 0, 0L)
+            c.prepare()
+            c.play()
+        }
     }
 
     private fun playVideo(entries: List<DavEntry>, start: DavEntry) {

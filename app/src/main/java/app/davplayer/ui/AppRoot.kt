@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.media3.common.Player
 import app.davplayer.media.MediaKind
 import app.davplayer.webdav.DavEntry
+import okhttp3.HttpUrl
 
 @Composable
 fun AppRoot(
@@ -21,6 +22,7 @@ fun AppRoot(
     player: Player?,
     onPlayAudio: (List<DavEntry>, DavEntry?) -> Unit,
     onPlayVideo: (List<DavEntry>, DavEntry) -> Unit,
+    onPlayFolder: (HttpUrl) -> Unit,
     onUnsupported: (DavEntry) -> Unit,
 ) {
     val ps = rememberPlayerUiState(player)
@@ -49,9 +51,12 @@ fun AppRoot(
                             onBack = vm::back,
                             onHome = vm::goHome,
                             onRefresh = vm::refresh,
-                            onPlayAll = if (vm.entries.any { it.kind == MediaKind.AUDIO }) {
-                                { onPlayAudio(vm.entries, null) }
+                            collectStatus = vm.collectStatus,
+                            onCancelCollect = vm::cancelCollect,
+                            onPlayAll = if (vm.entries.any { it.kind == MediaKind.AUDIO || it.isDir }) {
+                                { onPlayFolder(s.url) }
                             } else null,
+                            onPlayFolder = { e -> onPlayFolder(e.url) },
                             onOpen = { e ->
                                 when (e.kind) {
                                     MediaKind.FOLDER -> vm.openFolder(e)

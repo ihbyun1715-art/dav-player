@@ -7,6 +7,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,7 +62,10 @@ fun BrowserScreen(
     onBack: () -> Unit,
     onHome: () -> Unit,
     onRefresh: () -> Unit,
+    collectStatus: String?,
+    onCancelCollect: () -> Unit,
     onPlayAll: (() -> Unit)?,
+    onPlayFolder: (DavEntry) -> Unit,
     onOpen: (DavEntry) -> Unit,
 ) {
     Scaffold(
@@ -82,7 +88,7 @@ fun BrowserScreen(
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "뒤로") }
                 },
                 actions = {
-                    if (onPlayAll != null) IconButton(onClick = onPlayAll) { Icon(Icons.Filled.PlayArrow, "폴더 전체 재생") }
+                    if (onPlayAll != null) IconButton(onClick = onPlayAll) { Icon(Icons.Filled.PlayArrow, "이 폴더 전체 재생 (하위 폴더 포함)") }
                     IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, "새로고침") }
                     IconButton(onClick = onHome) { Icon(Icons.Filled.Home, "서버 목록") }
                 },
@@ -114,6 +120,23 @@ fun BrowserScreen(
                 entries.isEmpty() -> Text("빈 폴더예요", Modifier.align(Alignment.Center))
                 else -> Column(Modifier.fillMaxSize()) {
                     if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
+                    if (collectStatus != null) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.secondaryContainer)
+                                .padding(start = 16.dp, end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                collectStatus,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = onCancelCollect) { Text("그만 찾기") }
+                        }
+                    }
                     if (error != null) {
                         Text(
                             error,
@@ -126,7 +149,9 @@ fun BrowserScreen(
                         )
                     }
                     LazyColumn(Modifier.fillMaxSize()) {
-                        items(entries, key = { it.url.toString() }) { e -> EntryRow(e) { onOpen(e) } }
+                        items(entries, key = { it.url.toString() }) { e ->
+                            EntryRow(e, onPlayFolder = if (e.isDir) ({ onPlayFolder(e) }) else null) { onOpen(e) }
+                        }
                     }
                 }
             }
@@ -135,7 +160,7 @@ fun BrowserScreen(
 }
 
 @Composable
-private fun EntryRow(e: DavEntry, onClick: () -> Unit) {
+private fun EntryRow(e: DavEntry, onPlayFolder: (() -> Unit)?, onClick: () -> Unit) {
     val playable = e.kind == MediaKind.FOLDER || e.kind == MediaKind.AUDIO || e.kind == MediaKind.VIDEO
     ListItem(
         headlineContent = { Text(e.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
@@ -143,6 +168,13 @@ private fun EntryRow(e: DavEntry, onClick: () -> Unit) {
             { Text(formatSize(e.size)) }
         },
         leadingContent = { Icon(iconFor(e.kind), contentDescription = null) },
+        trailingContent = if (onPlayFolder != null) {
+            {
+                IconButton(onClick = onPlayFolder) {
+                    Icon(Icons.Filled.PlayCircleOutline, "이 폴더 전체 재생 (하위 폴더 포함)")
+                }
+            }
+        } else null,
         modifier = Modifier
             .clickable(onClick = onClick)
             .alpha(if (playable) 1f else 0.5f),
