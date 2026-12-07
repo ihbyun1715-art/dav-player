@@ -129,6 +129,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         is SSLException -> "보안 인증서를 확인할 수 없어요.\nNAS가 자체 서명 인증서를 쓴다면 서버 편집에서 '자체 서명 인증서 허용'을 켜세요."
         is ConnectException -> "서버에 연결할 수 없어요. 포트(Synology: HTTPS 5006 / HTTP 5005)와 WebDAV 설정을 확인하세요."
         is SocketTimeoutException -> "서버 응답이 너무 늦어요. 네트워크 상태를 확인하세요."
-        else -> e.message ?: e.javaClass.simpleName
+        else -> "${e.javaClass.simpleName}: ${e.message ?: ""}"
     }
 }

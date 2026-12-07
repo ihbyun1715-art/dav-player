@@ -38,7 +38,11 @@ class WebDavClient(private val http: Http) {
             .build()
         http.callFactory.newCall(req).execute().use { resp ->
             when {
-                resp.code == 401 -> throw DavException("인증에 실패했어요. 사용자 이름과 비밀번호를 확인하세요.")
+                resp.code == 401 -> throw DavException(
+                    if (resp.request.header("Authorization") == null)
+                        "인증 정보가 전송되지 않았어요. 서버 편집에서 사용자 이름을 입력했는지 확인하세요."
+                    else "인증에 실패했어요. 사용자 이름과 비밀번호를 확인하세요. (HTTP 401)"
+                )
                 resp.code == 403 -> throw DavException("이 폴더에 접근 권한이 없어요. (NAS의 공유 폴더 권한 확인)")
                 resp.code == 404 -> throw DavException("폴더를 찾을 수 없어요. 주소를 확인하세요.")
                 resp.code == 405 -> throw DavException("WebDAV 주소가 아닌 것 같아요. (Synology: 5005/5006 포트)")
@@ -85,7 +89,10 @@ class WebDavClient(private val http: Http) {
                         "getlastmodified" -> if (t.isNotEmpty()) modified = t
                         "response" -> {
                             val h = href
-                            var url = if (h != null) folder.resolve(h) else null
+                            // 역방향 프록시 뒤의 NAS는 href에 내부 주소(localhost:5005 등)를 넣기도 하므로
+                            // 경로만 쓰고 주소·포트는 사용자가 입력한 서버 주소로 고정
+                            var url = if (h != null) folder.resolve(h)?.newBuilder()
+                                ?.scheme(folder.scheme)?.host(folder.host)?.port(folder.port)?.build() else null
                             if (url != null && url.pathSegments.filter { it.isNotEmpty() } != folderSegs) {
                                 if (isDir && !url.encodedPath.endsWith("/")) {
                                     url = url.newBuilder().addPathSegment("").build()
