@@ -77,6 +77,7 @@ class VideoPlayerActivity : ComponentActivity() {
         player = buildPlayer()
         playerView.player = player
         player.addListener(listener)
+        app.effects.attach(player.audioSessionId)
 
         gestures = VideoGestures(
             activity = this,
@@ -94,7 +95,8 @@ class VideoPlayerActivity : ComponentActivity() {
         val dataSourceFactory = DefaultDataSource.Factory(this, OkHttpDataSource.Factory(app.http.callFactory))
         val renderers = DefaultRenderersFactory(this)
             .setEnableDecoderFallback(true)
-            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+            // 휴대폰 하드웨어 디코더를 먼저 쓰고, 지원하지 않는 코덱(AC3/DTS 등)만 FFmpeg 로 처리
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         return ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
             .setLoadControl(Buffering.videoLoadControl())
@@ -218,6 +220,7 @@ class VideoPlayerActivity : ComponentActivity() {
     override fun onDestroy() {
         if (::player.isInitialized) {
             player.removeListener(listener)
+            app.effects.detach(player.audioSessionId)
             player.release()
         }
         super.onDestroy()

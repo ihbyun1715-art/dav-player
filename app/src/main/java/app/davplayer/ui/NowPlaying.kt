@@ -50,7 +50,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
+import app.davplayer.App
 import app.davplayer.util.formatTime
+import androidx.compose.material.icons.filled.GraphicEq
 
 @Composable
 fun MiniPlayer(state: PlayerUiState, player: Player, onOpen: () -> Unit) {
@@ -84,6 +86,7 @@ fun MiniPlayer(state: PlayerUiState, player: Player, onOpen: () -> Unit) {
 
 @Composable
 fun NowPlayingScreen(state: PlayerUiState, player: Player, onClose: () -> Unit) {
+    var showEq by remember { mutableStateOf(false) }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp),
@@ -94,8 +97,14 @@ fun NowPlayingScreen(state: PlayerUiState, player: Player, onClose: () -> Unit) 
                 Spacer(Modifier.weight(1f))
                 Text("재생 중", style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.weight(1f))
-                Spacer(Modifier.width(48.dp))
+                IconButton(onClick = { showEq = true }) {
+                    Icon(
+                        Icons.Filled.GraphicEq, "음장 조절",
+                        tint = if (App.instance.effects.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
+            if (showEq) EqualizerSheet(App.instance.effects, onDismiss = { showEq = false })
 
             Artwork(
                 state.artworkData, state.artworkUri,

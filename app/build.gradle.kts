@@ -77,6 +77,8 @@ dependencies {
     implementation("androidx.media3:media3-session:$media3")
     implementation("androidx.media3:media3-ui:$media3")
     implementation("androidx.media3:media3-datasource-okhttp:$media3")
+    // AC3·E-AC3·DTS·TrueHD 등 휴대폰이 기본 지원하지 않는 음성 코덱용 FFmpeg 디코더 (Jellyfin 빌드, GPL-3.0)
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.security:security-crypto:1.0.0")

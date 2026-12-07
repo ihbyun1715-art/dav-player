@@ -9,6 +9,8 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.DefaultMediaNotificationProvider
@@ -33,7 +35,9 @@ class PlaybackService : MediaSessionService() {
         val app = application as App
         val dataSourceFactory = DefaultDataSource.Factory(this, OkHttpDataSource.Factory(app.http.callFactory))
 
-        val player = ExoPlayer.Builder(this)
+        val renderers = DefaultRenderersFactory(this)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+        val player = ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
             .setLoadControl(Buffering.audioLoadControl())
             .setAudioAttributes(
@@ -46,6 +50,12 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true) // 이어폰 뽑으면 일시정지
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+
+        // 이퀄라이저 등 음장 효과 연결
+        app.effects.attach(player.audioSessionId)
+        player.addListener(object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) = app.effects.attach(audioSessionId)
+        })
 
         val openApp = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java),
@@ -92,6 +102,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         session?.run {
+            (application as App).effects.detach((player as ExoPlayer).audioSessionId)
             player.release()
             release()
         }

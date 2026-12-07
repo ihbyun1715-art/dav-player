@@ -2,6 +2,7 @@ package app.davplayer
 
 import android.app.Application
 import app.davplayer.data.ServerRepository
+import app.davplayer.media.AudioEffects
 import app.davplayer.media.ResumeStore
 import app.davplayer.net.Http
 import app.davplayer.webdav.ListingCache
@@ -18,6 +19,8 @@ class App : Application() {
         private set
     lateinit var listings: ListingCache
         private set
+    lateinit var effects: AudioEffects
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -27,6 +30,7 @@ class App : Application() {
         dav = WebDavClient(http)
         resume = ResumeStore(this)
         listings = ListingCache(this)
+        effects = AudioEffects(this)
     }
 
     companion object {
