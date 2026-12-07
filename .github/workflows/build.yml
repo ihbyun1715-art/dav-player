@@ -1,0 +1,46 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk dav-player.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dav-player-apk
+          path: dav-player.apk
+
+      - name: Publish 'latest' release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest dav-player.apk \
+            --title "최신 빌드" \
+            --notes "커밋 ${GITHUB_SHA::7} 에서 자동 빌드된 APK입니다. 휴대폰에서 dav-player.apk 를 받아 설치하세요." \
+            --prerelease \
+            --target "$GITHUB_SHA"

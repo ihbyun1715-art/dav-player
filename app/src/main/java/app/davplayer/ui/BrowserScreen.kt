@@ -1,0 +1,129 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package app.davplayer.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.davplayer.media.MediaKind
+import app.davplayer.util.formatSize
+import app.davplayer.webdav.DavEntry
+
+@Composable
+fun BrowserScreen(
+    title: String,
+    path: String,
+    entries: List<DavEntry>,
+    loading: Boolean,
+    error: String?,
+    onBack: () -> Unit,
+    onHome: () -> Unit,
+    onRefresh: () -> Unit,
+    onPlayAll: (() -> Unit)?,
+    onOpen: (DavEntry) -> Unit,
+) {
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            path,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "뒤로") }
+                },
+                actions = {
+                    if (onPlayAll != null) IconButton(onClick = onPlayAll) { Icon(Icons.Filled.PlayArrow, "폴더 전체 재생") }
+                    IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, "새로고침") }
+                    IconButton(onClick = onHome) { Icon(Icons.Filled.Home, "서버 목록") }
+                },
+            )
+        },
+    ) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad)) {
+            when {
+                loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                error != null -> Column(
+                    Modifier.align(Alignment.Center).padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Text(error, textAlign = TextAlign.Center)
+                    Button(onClick = onRefresh) { Text("다시 시도") }
+                }
+                entries.isEmpty() -> Text("빈 폴더예요", Modifier.align(Alignment.Center))
+                else -> LazyColumn(Modifier.fillMaxSize()) {
+                    items(entries, key = { it.url.toString() }) { e -> EntryRow(e) { onOpen(e) } }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EntryRow(e: DavEntry, onClick: () -> Unit) {
+    val playable = e.kind == MediaKind.FOLDER || e.kind == MediaKind.AUDIO || e.kind == MediaKind.VIDEO
+    ListItem(
+        headlineContent = { Text(e.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        supportingContent = if (e.isDir || e.size < 0) null else {
+            { Text(formatSize(e.size)) }
+        },
+        leadingContent = { Icon(iconFor(e.kind), contentDescription = null) },
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .alpha(if (playable) 1f else 0.5f),
+    )
+}
+
+private fun iconFor(kind: MediaKind): ImageVector = when (kind) {
+    MediaKind.FOLDER -> Icons.Filled.Folder
+    MediaKind.AUDIO -> Icons.Filled.MusicNote
+    MediaKind.VIDEO -> Icons.Filled.Movie
+    MediaKind.SUBTITLE -> Icons.Filled.Subtitles
+    MediaKind.IMAGE -> Icons.Filled.Image
+    MediaKind.OTHER -> Icons.Filled.Description
+}

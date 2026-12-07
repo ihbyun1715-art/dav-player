@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 구름(네트워크 저장소) 위의 재생 버튼 -->
+    <path
+        android:fillColor="#33FFFFFF"
+        android:pathData="M36,66 a10,10 0 0,1 1,-20 a14,14 0 0,1 27,-4 a11,11 0 0,1 8,24 z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M46,40 L70,54 L46,68 Z" />
+</vector>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  집 안 NAS는 http(5005 포트)로 붙는 경우가 많아 평문 통신을 허용합니다.
+  사용자가 기기에 설치한 인증서(CA)도 신뢰하므로, NAS의 자체 서명 인증서를
+  휴대폰에 설치해 두면 '자체 서명 인증서 허용' 없이도 안전하게 연결됩니다.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
