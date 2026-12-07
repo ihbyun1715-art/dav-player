@@ -44,6 +44,7 @@ fun AppRoot(
                             path = vm.pathOf(s),
                             entries = vm.entries,
                             loading = vm.loading,
+                            refreshing = vm.refreshing,
                             error = vm.error,
                             onBack = vm::back,
                             onHome = vm::goHome,

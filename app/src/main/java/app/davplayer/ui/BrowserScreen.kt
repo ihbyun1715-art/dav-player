@@ -2,7 +2,11 @@
 
 package app.davplayer.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +54,7 @@ fun BrowserScreen(
     path: String,
     entries: List<DavEntry>,
     loading: Boolean,
+    refreshing: Boolean,
     error: String?,
     onBack: () -> Unit,
     onHome: () -> Unit,
@@ -86,8 +91,19 @@ fun BrowserScreen(
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
             when {
-                loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                error != null -> Column(
+                loading -> Column(
+                    Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    CircularProgressIndicator()
+                    Text(
+                        "NAS에서 목록을 받는 중…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                error != null && entries.isEmpty() -> Column(
                     Modifier.align(Alignment.Center).padding(32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -96,8 +112,22 @@ fun BrowserScreen(
                     Button(onClick = onRefresh) { Text("다시 시도") }
                 }
                 entries.isEmpty() -> Text("빈 폴더예요", Modifier.align(Alignment.Center))
-                else -> LazyColumn(Modifier.fillMaxSize()) {
-                    items(entries, key = { it.url.toString() }) { e -> EntryRow(e) { onOpen(e) } }
+                else -> Column(Modifier.fillMaxSize()) {
+                    if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
+                    if (error != null) {
+                        Text(
+                            error,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.errorContainer)
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        items(entries, key = { it.url.toString() }) { e -> EntryRow(e) { onOpen(e) } }
+                    }
                 }
             }
         }

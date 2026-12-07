@@ -13,6 +13,7 @@ import app.davplayer.webdav.DavEntry
 import app.davplayer.webdav.DavException
 import app.davplayer.webdav.fileName
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
 import java.net.ConnectException
@@ -40,9 +41,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var error by mutableStateOf<String?>(null)
         private set
+    /** 저장된 목록을 보여주는 중이며 서버에서 최신 목록을 받는 중. */
+    var refreshing by mutableStateOf(false)
+        private set
 
     private val cache = mutableMapOf<HttpUrl, List<DavEntry>>()
     private var loadToken = 0
+    private var prefetchJob: Job? = null
 
     fun canGoBack() = showNowPlaying || stack.size > 1
 
@@ -94,36 +99,79 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun load() {
         val token = ++loadToken
+        prefetchJob?.cancel()
         error = null
+        refreshing = false
         val s = screen as? Screen.Browser
         if (s == null) {
             entries = emptyList()
             loading = false
             return
         }
+        // 이번 실행 중에 이미 받은 목록이면 그대로 사용
         cache[s.url]?.let {
             entries = it
             loading = false
+            prefetchSubfolders(it)
             return
         }
-        entries = emptyList()
-        loading = true
+        // 기기에 저장된 목록이 있으면 먼저 보여주고, 뒤에서 최신 목록으로 교체
+        val stored = app.listings.get(s.url)
+        if (stored != null) {
+            entries = stored
+            loading = false
+            refreshing = true
+        } else {
+            entries = emptyList()
+            loading = true
+        }
         viewModelScope.launch {
             try {
                 val list = app.dav.list(s.url)
                 cache[s.url] = list
-                if (token == loadToken) entries = list
+                app.listings.put(s.url, list)
+                if (token == loadToken) {
+                    entries = list
+                    prefetchSubfolders(list)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (token == loadToken) error = userMessage(e)
+                if (token == loadToken) {
+                    error = if (stored != null) "최신 목록을 받지 못해 저장된 목록을 보여줘요. (${userMessage(e)})"
+                    else userMessage(e)
+                }
             } finally {
-                if (token == loadToken) loading = false
+                if (token == loadToken) {
+                    loading = false
+                    refreshing = false
+                }
             }
         }
     }
 
-    private fun userMessage(e: Exception): String = when (e) {
+    /** 하위 폴더 목록을 미리 받아 둠 → 폴더를 눌렀을 때 바로 열림. 서버 부담을 줄이려고 하나씩 순서대로. */
+    private fun prefetchSubfolders(list: List<DavEntry>) {
+        prefetchJob?.cancel()
+        val targets = list.filter { it.isDir && it.url !in cache }.take(MAX_PREFETCH)
+        if (targets.isEmpty()) return
+        prefetchJob = viewModelScope.launch {
+            for (dir in targets) {
+                runCatching { app.dav.list(dir.url) }
+                    .onSuccess {
+                        cache[dir.url] = it
+                        app.listings.put(dir.url, it)
+                    }
+                    .onFailure { if (it is CancellationException) throw it }
+            }
+        }
+    }
+
+    private companion object {
+        const val MAX_PREFETCH = 12
+    }
+
+    private fun userMessage(e: Throwable): String = when (e) {
         is DavException -> e.message ?: "알 수 없는 오류"
         is UnknownHostException -> "서버 주소를 찾을 수 없어요. 주소와 인터넷 연결을 확인하세요."
         is SSLException -> "보안 인증서를 확인할 수 없어요.\nNAS가 자체 서명 인증서를 쓴다면 서버 편집에서 '자체 서명 인증서 허용'을 켜세요."

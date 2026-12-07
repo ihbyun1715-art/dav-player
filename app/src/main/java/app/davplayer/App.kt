@@ -4,6 +4,7 @@ import android.app.Application
 import app.davplayer.data.ServerRepository
 import app.davplayer.media.ResumeStore
 import app.davplayer.net.Http
+import app.davplayer.webdav.ListingCache
 import app.davplayer.webdav.WebDavClient
 
 class App : Application() {
@@ -15,6 +16,8 @@ class App : Application() {
         private set
     lateinit var resume: ResumeStore
         private set
+    lateinit var listings: ListingCache
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -23,6 +26,7 @@ class App : Application() {
         http = Http(servers)
         dav = WebDavClient(http)
         resume = ResumeStore(this)
+        listings = ListingCache(this)
     }
 
     companion object {
