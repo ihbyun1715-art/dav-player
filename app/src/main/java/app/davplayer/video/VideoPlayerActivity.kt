@@ -1,6 +1,7 @@
 package app.davplayer.video
 
 import android.os.Bundle
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
@@ -44,6 +45,7 @@ class VideoPlayerActivity : ComponentActivity() {
     private lateinit var player: ExoPlayer
     private lateinit var playerView: PlayerView
     private lateinit var titleView: TextView
+    private var gestures: VideoGestures? = null
     private val app get() = application as App
 
     private var urls: List<String> = emptyList()
@@ -75,6 +77,14 @@ class VideoPlayerActivity : ComponentActivity() {
         player = buildPlayer()
         playerView.player = player
         player.addListener(listener)
+
+        gestures = VideoGestures(
+            activity = this,
+            playerView = playerView,
+            player = { if (::player.isInitialized) player else null },
+            indicator = findViewById(R.id.gesture_indicator),
+            cancelChildren = { super.dispatchTouchEvent(it) },
+        )
 
         startPlayback(startIndex)
         startPositionSaver()
@@ -211,6 +221,12 @@ class VideoPlayerActivity : ComponentActivity() {
             player.release()
         }
         super.onDestroy()
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        val g = gestures
+        if (g != null && g.onTouch(ev)) return true
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

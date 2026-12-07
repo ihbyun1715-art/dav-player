@@ -161,7 +161,8 @@ fun BrowserScreen(
 
 @Composable
 private fun EntryRow(e: DavEntry, onPlayFolder: (() -> Unit)?, onClick: () -> Unit) {
-    val playable = e.kind == MediaKind.FOLDER || e.kind == MediaKind.AUDIO || e.kind == MediaKind.VIDEO
+    val playable = e.kind == MediaKind.FOLDER || e.kind == MediaKind.AUDIO ||
+        e.kind == MediaKind.VIDEO || e.kind == MediaKind.IMAGE
     ListItem(
         headlineContent = { Text(e.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         supportingContent = if (e.isDir || e.size < 0) null else {

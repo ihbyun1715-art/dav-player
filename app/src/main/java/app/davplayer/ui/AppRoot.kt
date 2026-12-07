@@ -10,6 +10,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.media3.common.Player
 import app.davplayer.media.MediaKind
@@ -27,6 +30,7 @@ fun AppRoot(
 ) {
     val ps = rememberPlayerUiState(player)
     val servers by vm.servers.collectAsState()
+    var viewer by remember { mutableStateOf<Pair<List<DavEntry>, Int>?>(null) }
 
     BackHandler(enabled = vm.canGoBack()) { vm.back() }
 
@@ -62,6 +66,11 @@ fun AppRoot(
                                     MediaKind.FOLDER -> vm.openFolder(e)
                                     MediaKind.AUDIO -> onPlayAudio(vm.entries, e)
                                     MediaKind.VIDEO -> onPlayVideo(vm.entries, e)
+                                    MediaKind.IMAGE -> {
+                                        val images = vm.entries.filter { it.kind == MediaKind.IMAGE }
+                                        viewer = images to images.indexOf(e)
+                                        Unit
+                                    }
                                     else -> onUnsupported(e)
                                 }
                             },
@@ -76,6 +85,10 @@ fun AppRoot(
 
         if (player != null && ps.hasMedia && vm.showNowPlaying) {
             NowPlayingScreen(ps, player, onClose = { vm.showNowPlaying = false })
+        }
+
+        viewer?.let { (images, index) ->
+            ImageViewer(images, index, onClose = { viewer = null })
         }
     }
 }

@@ -6,7 +6,7 @@ object MediaTypes {
     private val AUDIO = setOf("mp3", "flac", "m4a", "aac", "ogg", "oga", "opus", "wav", "mka", "alac", "aiff", "aif")
     private val VIDEO = setOf("mp4", "m4v", "mkv", "webm", "mov", "avi", "ts", "m2ts", "mts", "3gp", "flv", "wmv", "mpg", "mpeg")
     private val SUBTITLE = setOf("srt", "smi", "sami", "ass", "ssa", "vtt")
-    private val IMAGE = setOf("jpg", "jpeg", "png", "webp")
+    private val IMAGE = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif")
     private val COVER_NAMES = setOf("cover", "folder", "front", "album", "albumart", "albumartsmall")
 
     fun ext(name: String): String = name.substringAfterLast('.', "").lowercase()
