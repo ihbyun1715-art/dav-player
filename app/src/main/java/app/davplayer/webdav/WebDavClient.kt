@@ -5,6 +5,8 @@ import app.davplayer.media.MediaKind
 import app.davplayer.media.MediaTypes
 import app.davplayer.net.Http
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -30,7 +32,12 @@ fun HttpUrl.fileName(): String = pathSegments.lastOrNull { it.isNotEmpty() } ?: 
 
 class WebDavClient(private val http: Http) {
 
-    suspend fun list(folder: HttpUrl): List<DavEntry> = withContext(Dispatchers.IO) {
+    /** 개인 NAS를 배려해 폴더 목록 요청은 동시에 2개까지만 보냄. */
+    private val gate = Semaphore(2)
+
+    suspend fun list(folder: HttpUrl): List<DavEntry> = gate.withPermit { listInternal(folder) }
+
+    private suspend fun listInternal(folder: HttpUrl): List<DavEntry> = withContext(Dispatchers.IO) {
         val req = Request.Builder()
             .url(folder)
             .method("PROPFIND", PROPFIND_BODY.toRequestBody("application/xml; charset=utf-8".toMediaType()))
@@ -45,6 +52,7 @@ class WebDavClient(private val http: Http) {
                 )
                 resp.code == 403 -> throw DavException("이 폴더에 접근 권한이 없어요. (NAS의 공유 폴더 권한 확인)")
                 resp.code == 404 -> throw DavException("폴더를 찾을 수 없어요. 주소를 확인하세요.")
+                resp.code == 429 -> throw DavException("요청이 너무 많다고 서버가 잠시 막았어요 (HTTP 429). 잠시 후 다시 시도하세요.")
                 resp.code == 405 -> throw DavException("WebDAV 주소가 아닌 것 같아요. (Synology: 5005/5006 포트)")
                 !resp.isSuccessful -> throw DavException("서버 오류 (HTTP ${resp.code})")
             }

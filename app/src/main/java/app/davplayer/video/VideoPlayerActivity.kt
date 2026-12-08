@@ -27,6 +27,7 @@ import app.davplayer.App
 import app.davplayer.R
 import app.davplayer.media.Buffering
 import app.davplayer.media.MediaTypes
+import app.davplayer.media.PlaybackErrors
 import app.davplayer.media.Subtitles
 import app.davplayer.util.formatTime
 import app.davplayer.webdav.fileName
@@ -181,7 +182,7 @@ class VideoPlayerActivity : ComponentActivity() {
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            val hint = app.davplayer.media.PlaybackErrors.describe(error)
+            val hint = PlaybackErrors.describe(error)
             Toast.makeText(this@VideoPlayerActivity, "재생 오류: $hint", Toast.LENGTH_LONG).show()
         }
     }

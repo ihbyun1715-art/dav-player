@@ -16,6 +16,7 @@ import app.davplayer.webdav.DavException
 import app.davplayer.webdav.fileName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
 import java.net.ConnectException
@@ -81,7 +82,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 collectStatus = "하위 폴더에서 곡을 찾는 중… ${total}곡 (폴더 ${folders}개)"
                 if (depth >= MAX_DEPTH) return
-                for (sub in list.filter { it.isDir }) visit(sub.url, depth + 1)
+                for (sub in list.filter { it.isDir }) {
+                    delay(200) // 서버가 과도한 요청으로 차단하지 않도록 간격을 둠
+                    visit(sub.url, depth + 1)
+                }
             }
 
             try {
@@ -221,6 +225,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (targets.isEmpty()) return
         prefetchJob = viewModelScope.launch {
             for (dir in targets) {
+                delay(300)
                 runCatching { app.dav.list(dir.url) }
                     .onSuccess {
                         cache[dir.url] = it
