@@ -181,16 +181,7 @@ class VideoPlayerActivity : ComponentActivity() {
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            val hint = when (error.errorCode) {
-                PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "서버가 파일 전송을 거부했어요 (권한 확인)."
-                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
-                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "네트워크 연결이 끊겼어요."
-                PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
-                PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
-                PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES -> "이 기기가 지원하지 않는 코덱이에요."
-                PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED -> "지원하지 않는 파일 형식이에요."
-                else -> error.errorCodeName
-            }
+            val hint = app.davplayer.media.PlaybackErrors.describe(error)
             Toast.makeText(this@VideoPlayerActivity, "재생 오류: $hint", Toast.LENGTH_LONG).show()
         }
     }

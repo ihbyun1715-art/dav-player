@@ -27,7 +27,8 @@ import javax.net.ssl.X509TrustManager
 class Http(private val servers: ServerRepository) {
 
     private val secure: OkHttpClient = OkHttpClient.Builder()
-        .addInterceptor(AuthInterceptor(servers))
+        // 네트워크 인터셉터로 두어야 리다이렉트된 요청에도 (같은 서버라면) 인증이 다시 붙습니다
+        .addNetworkInterceptor(AuthInterceptor(servers))
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .followRedirects(true)

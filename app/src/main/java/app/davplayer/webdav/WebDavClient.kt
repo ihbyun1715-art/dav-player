@@ -39,7 +39,7 @@ class WebDavClient(private val http: Http) {
         http.callFactory.newCall(req).execute().use { resp ->
             when {
                 resp.code == 401 -> throw DavException(
-                    if (resp.request.header("Authorization") == null)
+                    if ((resp.networkResponse?.request ?: resp.request).header("Authorization") == null)
                         "인증 정보가 전송되지 않았어요. 서버 편집에서 사용자 이름을 입력했는지 확인하세요."
                     else "인증에 실패했어요. 사용자 이름과 비밀번호를 확인하세요. (HTTP 401)"
                 )

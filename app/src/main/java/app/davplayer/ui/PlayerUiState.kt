@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.media3.common.Player
 import app.davplayer.App
+import app.davplayer.media.PlaybackErrors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -65,7 +66,7 @@ class PlayerUiState {
             val m = p.getMediaItemAt(i).mediaMetadata
             (m.title ?: m.displayTitle ?: "").toString()
         }
-        error = p.playerError?.let { "재생 오류: ${it.errorCodeName}" }
+        error = p.playerError?.let { "재생 오류: ${PlaybackErrors.describe(it)}" }
         position = p.currentPosition
         duration = p.duration.coerceAtLeast(0L)
     }

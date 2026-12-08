@@ -27,7 +27,12 @@ class ServerRepository(context: Context) {
     fun delete(id: String) = save(_servers.value.filterNot { it.id == id })
 
     /** 요청 URL 에 해당하는 서버 (인증 정보를 붙이기 위해 사용). */
-    fun forUrl(url: HttpUrl): Server? = _servers.value.firstOrNull { it.matches(url) }
+    fun forUrl(url: HttpUrl): Server? {
+        val list = _servers.value
+        // 주소·포트까지 같은 서버 우선, 없으면 같은 호스트(예: 파일 요청이 http→https 다른 포트로 넘어간 경우)
+        return list.firstOrNull { it.matches(url) }
+            ?: list.firstOrNull { it.baseUrl?.host.equals(url.host, ignoreCase = true) }
+    }
 
     private fun save(list: List<Server>) {
         val arr = JSONArray()
