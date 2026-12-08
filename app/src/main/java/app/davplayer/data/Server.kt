@@ -13,6 +13,8 @@ data class Server(
     val password: String,
     /** 이 서버에 한해 TLS 인증서 검증을 건너뜀 (자체 서명 인증서용). */
     val allowInsecure: Boolean = false,
+    /** 공유받은 서버용: 미리 받기 끔, 저장된 목록 우선, 요청 간격을 넓힘. */
+    val gentle: Boolean = false,
 ) {
     /** 항상 '/'로 끝나는 폴더 URL. 형식이 잘못되면 null. */
     val baseUrl: HttpUrl?

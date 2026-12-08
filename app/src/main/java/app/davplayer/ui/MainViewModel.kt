@@ -64,15 +64,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun playFolderRecursive(root: HttpUrl, enqueue: (List<MediaItem>, Boolean) -> Unit) {
         collectJob?.cancel()
+        val gentle = currentServer()?.gentle == true
+        val gap = if (gentle) 1_000L else 200L
         collectJob = viewModelScope.launch {
             var total = 0
             var started = false
             var folders = 0
+            var requests = 0
             collectStatus = "곡을 찾는 중…"
 
             suspend fun visit(url: HttpUrl, depth: Int) {
                 if (total >= MAX_RECURSIVE_TRACKS) return
-                val list = listForPlayback(url) ?: return
+                if (gentle && requests >= MAX_GENTLE_REQUESTS) return
+                val (list, fromNetwork) = listForPlayback(url)
+                if (fromNetwork) requests++
                 folders++
                 val items = AudioQueue.build(list).take(MAX_RECURSIVE_TRACKS - total)
                 if (items.isNotEmpty()) {
@@ -83,7 +88,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 collectStatus = "하위 폴더에서 곡을 찾는 중… ${total}곡 (폴더 ${folders}개)"
                 if (depth >= MAX_DEPTH) return
                 for (sub in list.filter { it.isDir }) {
-                    delay(200) // 서버가 과도한 요청으로 차단하지 않도록 간격을 둠
+                    // 서버가 과도한 요청으로 차단하지 않도록 서버에 묻는 경우에만 간격을 둠
+                    if (cache[sub.url] == null && app.listings.get(sub.url) == null) delay(gap)
                     visit(sub.url, depth + 1)
                 }
             }
@@ -92,9 +98,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 visit(root, 0)
                 collectStatus = null
                 if (!started) error = "이 폴더와 하위 폴더에 재생할 음악이 없어요."
+                else if (gentle && requests >= MAX_GENTLE_REQUESTS) {
+                    error = "서버 부담을 줄이려고 폴더 ${folders}개까지만 찾았어요. 나머지는 하위 폴더에서 직접 재생하세요."
+                }
             } catch (e: CancellationException) {
                 collectStatus = null
                 throw e
+            } catch (e: Exception) {
+                // 서버 오류가 나면 더 요청하지 않고 즉시 멈춤 (차단 방지)
+                collectStatus = null
+                error = "서버가 응답을 거부해 곡 찾기를 멈췄어요. 잠시 후 다시 시도하세요. (${userMessage(e)})"
             }
         }
     }
@@ -104,17 +117,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         collectStatus = null
     }
 
-    /** 이번 실행 중 받은 목록 → 기기에 저장된 목록 → 서버 순으로 빠른 것을 사용. */
-    private suspend fun listForPlayback(url: HttpUrl): List<DavEntry>? {
-        cache[url]?.let { return it }
-        app.listings.get(url)?.let { return it }
-        return runCatching { app.dav.list(url) }
-            .onSuccess {
-                cache[url] = it
-                app.listings.put(url, it)
-            }
-            .onFailure { if (it is CancellationException) throw it }
-            .getOrNull()
+    private fun currentServer(): Server? = (screen as? Screen.Browser)?.server
+
+    /**
+     * 이번 실행 중 받은 목록 → 기기에 저장된 목록 → 서버 순으로 사용.
+     * 서버 요청이 실패하면 예외를 던짐. 반환값의 두 번째는 서버에 요청했는지 여부.
+     */
+    private suspend fun listForPlayback(url: HttpUrl): Pair<List<DavEntry>, Boolean> {
+        cache[url]?.let { return it to false }
+        app.listings.get(url)?.let { return it to false }
+        val list = app.dav.list(url)
+        cache[url] = list
+        app.listings.put(url, list)
+        return list to true
     }
 
     fun canGoBack() = showNowPlaying || stack.size > 1
@@ -149,7 +164,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refresh() {
         (screen as? Screen.Browser)?.let { cache.remove(it.url) }
-        load()
+        load(forceRefresh = true)
     }
 
     fun saveServer(server: Server) {
@@ -165,7 +180,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun pathOf(s: Screen.Browser): String =
         "${s.server.name}  /" + s.url.pathSegments.filter { it.isNotEmpty() }.joinToString("/")
 
-    private fun load() {
+    private fun load(forceRefresh: Boolean = false) {
         val token = ++loadToken
         prefetchJob?.cancel()
         error = null
@@ -185,6 +200,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         // 기기에 저장된 목록이 있으면 먼저 보여주고, 뒤에서 최신 목록으로 교체
         val stored = app.listings.get(s.url)
+        // '서버 부담 최소화' 서버는 저장된 목록이 30분 이내면 서버에 다시 묻지 않음 (새로고침 버튼은 예외)
+        val age = app.listings.ageMs(s.url)
+        if (stored != null && s.server.gentle && !forceRefresh && age != null && age < GENTLE_FRESH_MS) {
+            entries = stored
+            loading = false
+            return
+        }
         if (stored != null) {
             entries = stored
             loading = false
@@ -221,17 +243,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** 하위 폴더 목록을 미리 받아 둠 → 폴더를 눌렀을 때 바로 열림. 서버 부담을 줄이려고 하나씩 순서대로. */
     private fun prefetchSubfolders(list: List<DavEntry>) {
         prefetchJob?.cancel()
-        val targets = list.filter { it.isDir && it.url !in cache }.take(MAX_PREFETCH)
+        if (currentServer()?.gentle == true) return // 공유받은 서버에는 미리 받기 안 함
+        // 이미 기기에 저장된 폴더는 건너뛰어 요청 수를 줄임
+        val targets = list.filter { it.isDir && it.url !in cache && app.listings.ageMs(it.url) == null }
+            .take(MAX_PREFETCH)
         if (targets.isEmpty()) return
         prefetchJob = viewModelScope.launch {
             for (dir in targets) {
                 delay(300)
-                runCatching { app.dav.list(dir.url) }
-                    .onSuccess {
-                        cache[dir.url] = it
-                        app.listings.put(dir.url, it)
-                    }
-                    .onFailure { if (it is CancellationException) throw it }
+                val result = runCatching { app.dav.list(dir.url) }
+                result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+                val listing = result.getOrNull() ?: break // 오류가 나면 즉시 중단 (차단 방지)
+                cache[dir.url] = listing
+                app.listings.put(dir.url, listing)
             }
         }
     }
@@ -240,6 +264,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         const val MAX_PREFETCH = 12
         const val MAX_DEPTH = 4
         const val MAX_RECURSIVE_TRACKS = 3000
+        const val MAX_GENTLE_REQUESTS = 30
+        const val GENTLE_FRESH_MS = 30 * 60 * 1000L
     }
 
     private fun userMessage(e: Throwable): String = when (e) {

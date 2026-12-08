@@ -45,6 +45,7 @@ class ServerRepository(context: Context) {
                     .put("username", s.username)
                     .put("password", s.password)
                     .put("allowInsecure", s.allowInsecure)
+                    .put("gentle", s.gentle)
             )
         }
         prefs.edit().putString(KEY, arr.toString()).apply()
@@ -62,6 +63,7 @@ class ServerRepository(context: Context) {
                 username = o.optString("username"),
                 password = o.optString("password"),
                 allowInsecure = o.optBoolean("allowInsecure"),
+                gentle = o.optBoolean("gentle"),
             )
         }
     }.getOrDefault(emptyList())

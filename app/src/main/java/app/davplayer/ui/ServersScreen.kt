@@ -131,6 +131,7 @@ private fun ServerDialog(initial: Server?, onDismiss: () -> Unit, onSave: (Serve
     var pass by remember { mutableStateOf(initial?.password ?: "") }
     var insecure by remember { mutableStateOf(initial?.allowInsecure ?: false) }
     var showPass by remember { mutableStateOf(false) }
+    var gentle by remember { mutableStateOf(initial?.gentle ?: false) }
     val parsed = Server.parseBaseUrl(url)
 
     AlertDialog(
@@ -173,6 +174,15 @@ private fun ServerDialog(initial: Server?, onDismiss: () -> Unit, onSave: (Serve
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = gentle, onCheckedChange = { gentle = it })
+                    Text("서버 부담 최소화 (지인 서버 등)")
+                }
+                Text(
+                    "하위 폴더 미리 받기를 끄고, 30분 안에 본 폴더는 저장된 목록을 쓰고, 폴더 전체 재생은 천천히 최대 30개 폴더까지만 찾아요. 과도한 요청으로 차단되는 걸 막아줘요.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = insecure, onCheckedChange = { insecure = it })
                     Text("자체 서명 인증서 허용")
                 }
@@ -202,6 +212,7 @@ private fun ServerDialog(initial: Server?, onDismiss: () -> Unit, onSave: (Serve
                             username = user.trim(),
                             password = pass,
                             allowInsecure = insecure,
+                            gentle = gentle,
                         )
                     )
                 },

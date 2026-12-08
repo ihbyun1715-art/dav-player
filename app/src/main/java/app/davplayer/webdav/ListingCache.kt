@@ -36,6 +36,12 @@ class ListingCache(context: Context) {
         }
     }.getOrNull()
 
+    /** 저장된 목록이 얼마나 오래됐는지 (없으면 null). */
+    fun ageMs(folder: HttpUrl): Long? {
+        val f = fileFor(folder)
+        return if (f.exists()) System.currentTimeMillis() - f.lastModified() else null
+    }
+
     fun put(folder: HttpUrl, entries: List<DavEntry>) {
         runCatching {
             val arr = JSONArray()
